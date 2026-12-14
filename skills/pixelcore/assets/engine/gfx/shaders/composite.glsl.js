@@ -533,8 +533,11 @@ bool rimAxis(ivec2 px, ivec2 s, int w, int T, ivec2 hi, bool fgAll, out ivec2 q,
   }
   return true;
 }
+// Rim colour is gated once by the callers of rimLight (u_rimCol.a > 0.5). Do not repeat that compare inside these
+// two functions: on ANGLE D3D11 it makes FXC recurse until the GPU process overflows its stack, so composite fails
+// to link (issue #3).
 vec3 rimPlane(ivec2 px, float z) {
-  if (u_rimCol.a < 0.5 || z > Z_BEHIND || (u_rim.w < 0.5 && z < PLAY_Z_MIN)) return vec3(0.0);
+  if (z > Z_BEHIND || (u_rim.w < 0.5 && z < PLAY_Z_MIN)) return vec3(0.0);
   ivec2 hi = textureSize(u_aux, 0) - 1, q;
   bool fgAll = u_rim.w > 1.5 && z < PLAY_Z_MIN;
   int T = int(u_rimP.z + 0.5), wx = int(abs(u_rimP.x) + 0.5), wy = int(abs(u_rimP.y) + 0.5);
@@ -558,7 +561,7 @@ vec3 rimPlane(ivec2 px, float z) {
 // is behind the play plane, plus what bleeds through from that neighbour. × the receiver's albedo by the caller.
 vec3 rimLight(ivec2 px, float z) {
   if (u_rimP.z > 0.5) return rimPlane(px, z);              // rim.plane: the lit plane instead of the edge
-  if (u_rimCol.a < 0.5 || z > Z_BEHIND || (u_rim.w < 0.5 && z < PLAY_Z_MIN)) return vec3(0.0);
+  if (z > Z_BEHIND || (u_rim.w < 0.5 && z < PLAY_Z_MIN)) return vec3(0.0);
   ivec2 st = ivec2(u_rim.xy), hi = textureSize(u_aux, 0) - 1;
   if (rimBeyond(px)) return vec3(0.0);                     // a px that is itself past the world's end has no edge
   // the world ends at the play layers' extent: a neighbour past it is read at the nearest px inside, so the face the
